@@ -1,0 +1,14 @@
+{
+  "name": "Тетрадь",
+  "short_name": "Тетрадь",
+  "description": "Заметки, дневник, календарь и напоминания",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1B2A41",
+  "theme_color": "#1B2A41",
+  "lang": "ru",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
