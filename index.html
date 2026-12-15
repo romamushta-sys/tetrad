@@ -9,6 +9,7 @@
 <link rel="apple-touch-icon" href="icon.svg">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<script>window.TETRAD_CFG={url:"",key:""};</script>
 
 <meta name="author" content="Мушта Роман Александрович">
 <meta name="copyright" content="© 2026 Мушта Роман Александрович. Все права защищены.">
@@ -41,6 +42,18 @@ button{font:inherit;color:inherit;cursor:pointer}
 #warn{font-size:12px;color:#ffb4a8}
 #sy{font-size:12px;opacity:.75;min-height:16px}
 #exp,#imp{font-size:12px;flex:1}
+#exp,#imp,#cld{font-size:11px;flex:1;padding:8px 6px}
+#cfg{position:fixed;inset:0;z-index:30;background:#000000a0;display:grid;place-items:center;padding:16px}
+#cfg[hidden]{display:none}
+.cfgb{background:var(--paper);color:var(--ink);border-radius:16px;padding:20px 22px;width:min(440px,100%);display:grid;gap:10px;max-height:90vh;overflow:auto}
+.cfgb h3{margin:0;font:600 20px Literata,Georgia,serif}
+.cfgb p{margin:0;color:var(--mut);font-size:13px}
+.cfgb label{display:grid;gap:4px;font-size:12px;color:var(--mut)}
+.cfgb input{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--bg);color:var(--ink);font:14px Manrope,system-ui,sans-serif}
+.cfgb button{border:1px solid var(--line);background:none;border-radius:10px;padding:8px 12px;color:var(--ink);cursor:pointer}
+.cfgb .row2{display:flex;gap:8px;flex-wrap:wrap}
+#cfgf[hidden]{display:none}
+#cfgf{display:grid;gap:10px}
 body.cv #tb,body.cv #scroll,body.cv #th{display:none}
 body:not(.cv) #cal{display:none}
 #cal{flex:1;overflow:auto;padding:24px 16px 80px}
@@ -244,7 +257,7 @@ main{flex:1;min-width:0;display:flex;flex-direction:column;position:relative}
  <div id="list"></div>
  <div id="warn" hidden>Не удалось сохранить: в браузере закончилось место.</div>
  <div id="sy" role="status"></div>
- <div class="row"><button id="exp" title="Сохранить копию всех заметок в файл">Сохранить копию</button><button id="imp" title="Загрузить копию из файла">Загрузить копию</button></div>
+ <div class="row"><button id="exp" title="Сохранить копию всех заметок в файл">Сохранить копию</button><button id="imp" title="Загрузить копию из файла">Загрузить копию</button><button id="cld" title="Синхронизация через Supabase">Облако</button></div>
  <input type="file" id="impf" accept=".json,application/json" hidden>
  <div id="cp">© 2026 Мушта Роман Александрович.<br>Все права защищены.</div>
 </aside>
@@ -291,6 +304,19 @@ main{flex:1;min-width:0;display:flex;flex-direction:column;position:relative}
  <input type="file" id="file" accept="image/*" hidden>
  <div id="themes" hidden></div>
  <div id="xm" hidden></div>
+<div id="cfg" hidden><div class="cfgb"><h3>Облако Supabase</h3><p id="cfgi"></p>
+ <div id="cfgf">
+  <label>Адрес проекта (Project URL)<input id="sbu" placeholder="https://xxxx.supabase.co" autocomplete="off"></label>
+  <label>Публичный ключ (anon)<input id="sbk" placeholder="eyJ..." autocomplete="off"></label>
+  <label>Почта<input id="sbe" type="email" placeholder="you@example.com"></label>
+  <div class="row2"><button id="sbl">Отправить ссылку для входа</button></div>
+  <label>Код из письма (если в письме есть код)<input id="sbc" placeholder="123456" inputmode="numeric" autocomplete="one-time-code"></label>
+  <div class="row2"><button id="sbv">Войти по коду</button></div>
+  <label>Ссылка из письма (если не получается открыть её в приложении)<input id="sbp" placeholder="https://xxxx.supabase.co/auth/v1/verify?token=..." autocomplete="off"></label>
+  <div class="row2"><button id="sbk2">Войти по ссылке</button></div>
+ </div>
+ <div class="row2"><button id="sbo">Выйти из облака</button><button id="sbx">Закрыть</button></div>
+</div></div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.2/dist/mermaid.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.5.0/dist/purify.min.js"></script>
@@ -774,7 +800,7 @@ function applyRemote(r){
  const tm0=setTimeout(()=>sy('Облако не отвечает. Заметки пока только на этом устройстве'),10000);
  const off=()=>{clearTimeout(tm0);sy('Облако недоступно: заметки хранятся только на этом устройстве')};
  try{
-  if(!window.claude||!claude.use)return off();
+  if(!window.claude||!claude.use){clearTimeout(tm0);return sbInit()}
   const db=await claude.use('db'),user=await claude.use('user'),uid=user?await user.id():null;
   if(!db||!uid)return off();
   SY.col=db.collection('data/users/'+uid);
@@ -1035,6 +1061,72 @@ $('#xm').onclick=e=>{const b=e.target.closest('[data-x]');if(!b||!cur)return;$('
  else if(x==='copy'){try{navigator.clipboard.writeText(mdOf(cur)).then(()=>toast('Скопировано'),()=>toast('Не удалось скопировать'))}catch(err){toast('Не удалось скопировать')}}
  else if(x==='print'){if(window.claude)toast('В claude.ai для PDF используйте меню Export → PDF у этой страницы');else window.print()}};
 document.addEventListener('click',e=>{if(!e.target.closest('#xm,[data-c=exp]'))$('#xm').hidden=true});
+let SB={ses:null,since:'1970-01-01T00:00:00Z',ready:false,timer:0,busy:false,vis:false};
+function sbCfg(){let c={};try{c=JSON.parse(localStorage.getItem('tetrad.sb')||'{}')}catch(e){}const d=window.TETRAD_CFG||{};return{url:String(c.url||d.url||'').replace(/\/+$/,''),key:String(c.key||d.key||'')}}
+function sbSaveSes(s){SB.ses=s;try{s?localStorage.setItem('tetrad.sbs',JSON.stringify(s)):localStorage.removeItem('tetrad.sbs')}catch(e){}}
+function jwtOf(t){try{return JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')))}catch(e){return{}}}
+function sbStore(j){const p=jwtOf(j.access_token);sbSaveSes({at:j.access_token,rt:j.refresh_token||'',exp:p.exp?p.exp*1000:Date.now()+(j.expires_in||3600)*1000,uid:p.sub,email:(j.user&&j.user.email)||p.email||''})}
+function sbHash(){const h=location.hash;if(h.indexOf('access_token=')<0)return false;const p=new URLSearchParams(h.slice(1)),at=p.get('access_token');
+ if(!at)return false;const pl=jwtOf(at);sbSaveSes({at,rt:p.get('refresh_token')||'',exp:pl.exp?pl.exp*1000:Date.now()+3600000,uid:pl.sub,email:pl.email||''});
+ try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}return true}
+async function sbFresh(force){if(!SB.ses)throw new Error('nosession');if(!force&&SB.ses.exp-Date.now()>60000)return;const c=sbCfg();
+ const r=await fetch(c.url+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:c.key,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:SB.ses.rt})});
+ if(!r.ok){if(r.status>=400&&r.status<500)sbSaveSes(null);throw new Error('refresh')}sbStore(await r.json())}
+async function sbFetch(path,opt,retry){const c=sbCfg();opt=opt||{};await sbFresh();
+ opt.headers=Object.assign({apikey:c.key,'Content-Type':'application/json'},opt.headers||{},{Authorization:'Bearer '+SB.ses.at});
+ const r=await fetch(c.url+path,opt);
+ if(r.status===401&&!retry){await sbFresh(true);return sbFetch(path,opt,true)}
+ return r}
+async function sbMagic(email){const c=sbCfg();
+ const r=await fetch(c.url+'/auth/v1/otp?redirect_to='+encodeURIComponent(location.origin+location.pathname),{method:'POST',headers:{apikey:c.key,'Content-Type':'application/json'},body:JSON.stringify({email,create_user:true})});return r.ok}
+async function sbCode(email,code){const c=sbCfg();
+ for(const type of ['email','signup','magiclink']){
+  const r=await fetch(c.url+'/auth/v1/verify',{method:'POST',headers:{apikey:c.key,'Content-Type':'application/json'},body:JSON.stringify({type,email,token:code})});
+  if(r.ok){sbStore(await r.json());return true}}
+ return false}
+async function sbPull(){const first=!SB.ready,ids=new Set();
+ for(let pg=0;pg<200;pg++){
+  const r=await sbFetch('/rest/v1/tetrad_docs?select=id,data,updated_at&updated_at=gte.'+encodeURIComponent(SB.since)+'&order=updated_at.asc&limit=50');
+  if(!r.ok)throw new Error('pull'+r.status);const rows=await r.json();
+  rows.forEach(x=>{ids.add(x.id);applyRemote(Object.assign({},x.data||{},{id:x.id}))});
+  if(rows.length)SB.since=rows[rows.length-1].updated_at;
+  if(rows.length<50)break}
+ if(first){SB.ready=true;notes.forEach(n=>{if(!ids.has(n.id)&&!n.loc)queue(n.id)});dels.forEach(x=>{if(!ids.has(x.id))queue(x.id)});if(EV.length&&!ids.has('_events'))queue('_events')}
+ saveDels();persist();renderList();renderTabs()}
+async function sbTick(){if(!SB.ses||SB.busy)return;SB.busy=true;
+ try{await sbPull();sy('Синхронизировано')}catch(e){sy(SB.ses?'Нет связи с облаком, изменения сохранены на устройстве':'Войдите в облако: кнопка «Облако»')}
+ SB.busy=false}
+function sbStart(){
+ SY.col={doc:id=>({set:async obj=>{
+  const r=await sbFetch('/rest/v1/tetrad_docs?on_conflict=user_id,id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify([{id,kind:id==='_events'?'events':obj.del?'tomb':'note',data:obj,ts:obj.ts||0}])});
+  if(!r.ok){const e=new Error('push'+r.status);if(r.status===413||r.status===400)e.code='invalid_argument';throw e}}})};
+ SB.since='1970-01-01T00:00:00Z';SB.ready=false;clearInterval(SB.timer);SB.timer=setInterval(sbTick,20000);
+ if(!SB.vis){SB.vis=true;document.addEventListener('visibilitychange',()=>{if(!document.hidden)sbTick()})}
+ sbTick()}
+async function sbLink(txt){const c=sbCfg();let u;try{u=new URL(txt.trim())}catch(e){return false}
+ if(u.hash.indexOf('access_token=')>=0){location.hash=u.hash;return sbHash()}
+ const th=u.searchParams.get('token')||u.searchParams.get('token_hash'),ty=u.searchParams.get('type');if(!th)return false;
+ for(const type of [ty,'magiclink','email','signup'].filter((v,i,a)=>v&&a.indexOf(v)===i)){
+  const r=await fetch(c.url+'/auth/v1/verify',{method:'POST',headers:{apikey:c.key,'Content-Type':'application/json'},body:JSON.stringify({type,token_hash:th})});
+  if(r.ok){sbStore(await r.json());return true}}
+ return false}
+function sbInit(){const had=sbHash();if(!had){try{SB.ses=JSON.parse(localStorage.getItem('tetrad.sbs')||'null')}catch(e){SB.ses=null}}
+ const c=sbCfg();
+ if(!c.url||!c.key){sy('Облако не настроено: кнопка «Облако» внизу панели');return}
+ if(!SB.ses){sy('Облако настроено, осталось войти: кнопка «Облако»');return}
+ if(had)toast('Вы вошли в облако');
+ sbStart()}
+function cfgOpen(){const cl=!!(window.claude&&claude.use),c=sbCfg();$('#cfg').hidden=false;$('#cfgf').hidden=cl;
+ $('#cfgi').textContent=cl?'В окне claude.ai синхронизация идёт через ваш аккаунт claude.ai, настройка Supabase здесь не нужна. Она понадобится на GitHub Pages.':(SB.ses?'Вы вошли как '+(SB.ses.email||'')+'. Синхронизация включена.':'Введите данные проекта Supabase и почту, затем нажмите «Отправить ссылку для входа».');
+ $('#sbu').value=c.url;$('#sbk').value=c.key;let m='';try{m=localStorage.getItem('tetrad.sbem')||''}catch(e){}$('#sbe').value=(SB.ses&&SB.ses.email)||m}
+function cfgSave(nm){const u=$('#sbu').value.trim(),k=$('#sbk').value.trim(),m=$('#sbe').value.trim();
+ if(u.indexOf('https://')!==0||!k||(nm!==false&&!m)){toast('Заполните адрес проекта, ключ и почту');return null}
+ try{localStorage.setItem('tetrad.sb',JSON.stringify({url:u,key:k}));localStorage.setItem('tetrad.sbem',m)}catch(e){}return{u,k,m}}
+$('#cld').onclick=cfgOpen;$('#sbx').onclick=()=>{$('#cfg').hidden=true};
+$('#sbl').onclick=async()=>{if(!cfgSave())return;try{const ok=await sbMagic($('#sbe').value.trim());toast(ok?'Письмо отправлено. Откройте ссылку из него на этом устройстве':'Не удалось отправить письмо. Проверьте адрес проекта и ключ')}catch(e){toast('Нет связи с Supabase. Проверьте адрес проекта')}};
+$('#sbv').onclick=async()=>{const s=cfgSave(),code=$('#sbc').value.trim();if(!s||!code)return;try{if(await sbCode(s.m,code)){$('#cfg').hidden=true;toast('Вы вошли в облако');sbStart()}else toast('Код не подошёл или устарел')}catch(e){toast('Нет связи с Supabase')}};
+$('#sbk2').onclick=async()=>{if(!cfgSave(false))return;const t=$('#sbp').value.trim();if(!t)return;try{if(await sbLink(t)){$('#cfg').hidden=true;toast('Вы вошли в облако');sbStart()}else toast('Ссылка не подошла: она могла устареть или уже быть использованной')}catch(e){toast('Нет связи с Supabase')}};
+$('#sbo').onclick=()=>{sbSaveSes(null);SY.col=null;clearInterval(SB.timer);$('#cfg').hidden=true;sy('Вы вышли из облака. Заметки остаются на этом устройстве')};
 renderList();if(innerWidth>800){const f=notes.filter(n=>!n.tr).sort((a,b)=>b.ts-a.ts)[0];if(f)openNote(f.id)}
 </script>
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0&&!window.claude)navigator.serviceWorker.register('sw.js').catch(function(){});</script>
